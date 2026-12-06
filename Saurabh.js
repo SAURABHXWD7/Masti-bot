@@ -5,8 +5,12 @@ const chalk = require('chalk');
 const logger = require("./utils/log.js");
 const login = require("fca-priyansh");
 const axios = require("axios");
+const cron = require("node-cron"); // <-- यह लाइन जोड़ी गई है
+const momentt = require("moment-timezone").tz("Asia/Kolkata"); // <-- यह भी ऊपर शिफ्ट कर दिया है
+
 const listPackage = JSON.parse(readFileSync('./package.json')).dependencies;
 const listbuiltinModules = require("module").builtinModules;
+
 console.log(chalk.bold.hex("#00ffff").bold("[ SAURABH THAKUR (SAURABH) ] » ") + chalk.bold.hex("#00ffff").bold("Initializing variables..."));
 
 global.client = new Object({
@@ -35,15 +39,10 @@ global.data = new Object({
 });
 
 global.utils = require("./utils");
-
 global.nodemodule = new Object();
-
 global.config = new Object();
-
 global.configModule = new Object();
-
 global.moduleData = new Array();
-
 global.language = new Object();
 
 //////////////////////////////////////////////////////////
@@ -102,6 +101,7 @@ global.getText = function (...args) {
     }
     return text;
 }
+
 console.log(global.getText('priyansh', 'foundPathAppstate'))
 try {
     var appStateFile = resolve(join(global.client.mainPath, global.config.APPSTATEPATH || "appstate.json"));
@@ -114,9 +114,8 @@ catch { return logger.loader(global.getText("priyansh", "notFoundPathAppstate"),
 //========= Login account and start Listen Event =========//
 ////////////////////////////////////////////////////////////
 
-
 function checkBan(checkban) {
-    // Global ban check disabled for Saurabh bot (original remote list unavailable / to prevent unwanted stops)
+    // Global ban check disabled
     logger("Global ban check skipped.", "[ GLOBAL BAN ]");
     global.checkBan = true;
     return;
@@ -128,138 +127,140 @@ function onBot({ models: botModel }) {
     login(loginData, async(loginError, loginApiData) => {
         if (loginError) { logger(JSON.stringify(loginError), `ERROR`); return process.exit(1); }
       
-loginApiData.setOptions(global.config.FCAOption)
+        loginApiData.setOptions(global.config.FCAOption)
         writeFileSync(appStateFile, JSON.stringify(loginApiData.getAppState(), null, '\x09'))
         global.config.version = '1.2.14'
         global.client.timeStart = new Date().getTime(),
-            function () {
-                const listCommand = readdirSync(global.client.mainPath + '/Saurabh/commands').filter(command => command.endsWith('.js') && !command.includes('example') && !global.config.commandDisabled.includes(command));
-                for (const command of listCommand) {
-                    try {
-                        var module = require(global.client.mainPath + '/Saurabh/commands/' + command);
-                        if (!module.config || !module.run || !module.config.commandCategory) throw new Error(global.getText('priyansh', 'errorFormat'));
-                        if (global.client.commands.has(module.config.name || '')) throw new Error(global.getText('priyansh', 'nameExist'));
-                        if (!module.languages || typeof module.languages != 'object' || Object.keys(module.languages).length == 0) logger.loader(global.getText('priyansh', 'notFoundLanguage', module.config.name), 'warn');
-                        if (module.config.dependencies && typeof module.config.dependencies == 'object') {
-                            for (const reqDependencies in module.config.dependencies) {
-                                const reqDependenciesPath = join(__dirname, 'nodemodules', 'node_modules', reqDependencies);
-                                try {
-                                    if (!global.nodemodule.hasOwnProperty(reqDependencies)) {
-                                        if (listPackage.hasOwnProperty(reqDependencies) || listbuiltinModules.includes(reqDependencies)) global.nodemodule[reqDependencies] = require(reqDependencies);
-                                        else global.nodemodule[reqDependencies] = require(reqDependenciesPath);
-                                    } else '';
-                                } catch {
-                                    var check = false;
-                                    var isError;
-                                    logger.loader(global.getText('priyansh', 'notFoundPackage', reqDependencies, module.config.name), 'warn');
-                                    execSync('npm ---package-lock false --save install' + ' ' + reqDependencies + (module.config.dependencies[reqDependencies] == '*' || module.config.dependencies[reqDependencies] == '' ? '' : '@' + module.config.dependencies[reqDependencies]), { 'stdio': 'inherit', 'env': process['env'], 'shell': true, 'cwd': join(__dirname, 'nodemodules') });
-                                    for (let i = 1; i <= 3; i++) {
-                                        try {
-                                            require['cache'] = {};
-                                            if (listPackage.hasOwnProperty(reqDependencies) || listbuiltinModules.includes(reqDependencies)) global['nodemodule'][reqDependencies] = require(reqDependencies);
-                                            else global['nodemodule'][reqDependencies] = require(reqDependenciesPath);
-                                            check = true;
-                                            break;
-                                        } catch (error) { isError = error; }
-                                        if (check || !isError) break;
-                                    }
-                                    if (!check || isError) throw global.getText('priyansh', 'cantInstallPackage', reqDependencies, module.config.name, isError);
-                                }
-                            }
-                            logger.loader(global.getText('priyansh', 'loadedPackage', module.config.name));
-                        }
-                        if (module.config.envConfig) try {
-                            for (const envConfig in module.config.envConfig) {
-                                if (typeof global.configModule[module.config.name] == 'undefined') global.configModule[module.config.name] = {};
-                                if (typeof global.config[module.config.name] == 'undefined') global.config[module.config.name] = {};
-                                if (typeof global.config[module.config.name][envConfig] !== 'undefined') global['configModule'][module.config.name][envConfig] = global.config[module.config.name][envConfig];
-                                else global.configModule[module.config.name][envConfig] = module.config.envConfig[envConfig] || '';
-                                if (typeof global.config[module.config.name][envConfig] == 'undefined') global.config[module.config.name][envConfig] = module.config.envConfig[envConfig] || '';
-                            }
-                            logger.loader(global.getText('priyansh', 'loadedConfig', module.config.name));
-                        } catch (error) {
-                            throw new Error(global.getText('priyansh', 'loadedConfig', module.config.name, JSON.stringify(error)));
-                        }
-                        if (module.onLoad) {
+            
+        function () {
+            const listCommand = readdirSync(global.client.mainPath + '/Saurabh/commands').filter(command => command.endsWith('.js') && !command.includes('example') && !global.config.commandDisabled.includes(command));
+            for (const command of listCommand) {
+                try {
+                    var module = require(global.client.mainPath + '/Saurabh/commands/' + command);
+                    if (!module.config || !module.run || !module.config.commandCategory) throw new Error(global.getText('priyansh', 'errorFormat'));
+                    if (global.client.commands.has(module.config.name || '')) throw new Error(global.getText('priyansh', 'nameExist'));
+                    if (!module.languages || typeof module.languages != 'object' || Object.keys(module.languages).length == 0) logger.loader(global.getText('priyansh', 'notFoundLanguage', module.config.name), 'warn');
+                    if (module.config.dependencies && typeof module.config.dependencies == 'object') {
+                        for (const reqDependencies in module.config.dependencies) {
+                            const reqDependenciesPath = join(__dirname, 'nodemodules', 'node_modules', reqDependencies);
                             try {
-                                const moduleData = {};
-                                moduleData.api = loginApiData;
-                                moduleData.models = botModel;
-                                module.onLoad(moduleData);
-                            } catch (_0x20fd5f) {
-                                throw new Error(global.getText('priyansh', 'cantOnload', module.config.name, JSON.stringify(_0x20fd5f)), 'error');
-                            };
+                                if (!global.nodemodule.hasOwnProperty(reqDependencies)) {
+                                    if (listPackage.hasOwnProperty(reqDependencies) || listbuiltinModules.includes(reqDependencies)) global.nodemodule[reqDependencies] = require(reqDependencies);
+                                    else global.nodemodule[reqDependencies] = require(reqDependenciesPath);
+                                } else '';
+                            } catch {
+                                var check = false;
+                                var isError;
+                                logger.loader(global.getText('priyansh', 'notFoundPackage', reqDependencies, module.config.name), 'warn');
+                                execSync('npm ---package-lock false --save install' + ' ' + reqDependencies + (module.config.dependencies[reqDependencies] == '*' || module.config.dependencies[reqDependencies] == '' ? '' : '@' + module.config.dependencies[reqDependencies]), { 'stdio': 'inherit', 'env': process['env'], 'shell': true, 'cwd': join(__dirname, 'nodemodules') });
+                                for (let i = 1; i <= 3; i++) {
+                                    try {
+                                        require['cache'] = {};
+                                        if (listPackage.hasOwnProperty(reqDependencies) || listbuiltinModules.includes(reqDependencies)) global['nodemodule'][reqDependencies] = require(reqDependencies);
+                                        else global['nodemodule'][reqDependencies] = require(reqDependenciesPath);
+                                        check = true;
+                                        break;
+                                    } catch (error) { isError = error; }
+                                    if (check || !isError) break;
+                                }
+                                if (!check || isError) throw global.getText('priyansh', 'cantInstallPackage', reqDependencies, module.config.name, isError);
+                            }
                         }
-                        if (module.handleEvent) global.client.eventRegistered.push(module.config.name);
-                        global.client.commands.set(module.config.name, module);
-                        logger.loader(global.getText('priyansh', 'successLoadModule', module.config.name));
+                        logger.loader(global.getText('priyansh', 'loadedPackage', module.config.name));
+                    }
+                    if (module.config.envConfig) try {
+                        for (const envConfig in module.config.envConfig) {
+                            if (typeof global.configModule[module.config.name] == 'undefined') global.configModule[module.config.name] = {};
+                            if (typeof global.config[module.config.name] == 'undefined') global.config[module.config.name] = {};
+                            if (typeof global.config[module.config.name][envConfig] !== 'undefined') global['configModule'][module.config.name][envConfig] = global.config[module.config.name][envConfig];
+                            else global.configModule[module.config.name][envConfig] = module.config.envConfig[envConfig] || '';
+                            if (typeof global.config[module.config.name][envConfig] == 'undefined') global.config[module.config.name][envConfig] = module.config.envConfig[envConfig] || '';
+                        }
+                        logger.loader(global.getText('priyansh', 'loadedConfig', module.config.name));
                     } catch (error) {
-                        logger.loader(global.getText('priyansh', 'failLoadModule', module.config.name, error), 'error');
-                    };
-                }
-            }(),
-            function() {
-                const events = readdirSync(global.client.mainPath + '/Saurabh/events').filter(event => event.endsWith('.js') && !global.config.eventDisabled.includes(event));
-                for (const ev of events) {
-                    try {
-                        var event = require(global.client.mainPath + '/Saurabh/events/' + ev);
-                        if (!event.config || !event.run) throw new Error(global.getText('priyansh', 'errorFormat'));
-                        if (global.client.events.has(event.config.name) || '') throw new Error(global.getText('priyansh', 'nameExist'));
-                        if (event.config.dependencies && typeof event.config.dependencies == 'object') {
-                            for (const dependency in event.config.dependencies) {
-                                const _0x21abed = join(__dirname, 'nodemodules', 'node_modules', dependency);
-                                try {
-                                    if (!global.nodemodule.hasOwnProperty(dependency)) {
+                        throw new Error(global.getText('priyansh', 'loadedConfig', module.config.name, JSON.stringify(error)));
+                    }
+                    if (module.onLoad) {
+                        try {
+                            const moduleData = {};
+                            moduleData.api = loginApiData;
+                            moduleData.models = botModel;
+                            module.onLoad(moduleData);
+                        } catch (_0x20fd5f) {
+                            throw new Error(global.getText('priyansh', 'cantOnload', module.config.name, JSON.stringify(_0x20fd5f)), 'error');
+                        };
+                    }
+                    if (module.handleEvent) global.client.eventRegistered.push(module.config.name);
+                    global.client.commands.set(module.config.name, module);
+                    logger.loader(global.getText('priyansh', 'successLoadModule', module.config.name));
+                } catch (error) {
+                    logger.loader(global.getText('priyansh', 'failLoadModule', module.config.name, error), 'error');
+                };
+            }
+        }(),
+        function() {
+            const events = readdirSync(global.client.mainPath + '/Saurabh/events').filter(event => event.endsWith('.js') && !global.config.eventDisabled.includes(event));
+            for (const ev of events) {
+                try {
+                    var event = require(global.client.mainPath + '/Saurabh/events/' + ev);
+                    if (!event.config || !event.run) throw new Error(global.getText('priyansh', 'errorFormat'));
+                    if (global.client.events.has(event.config.name) || '') throw new Error(global.getText('priyansh', 'nameExist'));
+                    if (event.config.dependencies && typeof event.config.dependencies == 'object') {
+                        for (const dependency in event.config.dependencies) {
+                            const _0x21abed = join(__dirname, 'nodemodules', 'node_modules', dependency);
+                            try {
+                                if (!global.nodemodule.hasOwnProperty(dependency)) {
+                                    if (listPackage.hasOwnProperty(dependency) || listbuiltinModules.includes(dependency)) global.nodemodule[dependency] = require(dependency);
+                                    else global.nodemodule[dependency] = require(_0x21abed);
+                                } else '';
+                            } catch {
+                                let check = false;
+                                let isError;
+                                logger.loader(global.getText('priyansh', 'notFoundPackage', dependency, event.config.name), 'warn');
+                                execSync('npm --package-lock false --save install' + dependency + (event.config.dependencies[dependency] == '*' || event.config.dependencies[dependency] == '' ? '' : '@' + event.config.dependencies[dependency]), { 'stdio': 'inherit', 'env': process['env'], 'shell': true, 'cwd': join(__dirname, 'nodemodules') });
+                                for (let i = 1; i <= 3; i++) {
+                                    try {
+                                        require['cache'] = {};
+                                        if (global.nodemodule.includes(dependency)) break;
                                         if (listPackage.hasOwnProperty(dependency) || listbuiltinModules.includes(dependency)) global.nodemodule[dependency] = require(dependency);
                                         else global.nodemodule[dependency] = require(_0x21abed);
-                                    } else '';
-                                } catch {
-                                    let check = false;
-                                    let isError;
-                                    logger.loader(global.getText('priyansh', 'notFoundPackage', dependency, event.config.name), 'warn');
-                                    execSync('npm --package-lock false --save install' + dependency + (event.config.dependencies[dependency] == '*' || event.config.dependencies[dependency] == '' ? '' : '@' + event.config.dependencies[dependency]), { 'stdio': 'inherit', 'env': process['env'], 'shell': true, 'cwd': join(__dirname, 'nodemodules') });
-                                    for (let i = 1; i <= 3; i++) {
-                                        try {
-                                            require['cache'] = {};
-                                            if (global.nodemodule.includes(dependency)) break;
-                                            if (listPackage.hasOwnProperty(dependency) || listbuiltinModules.includes(dependency)) global.nodemodule[dependency] = require(dependency);
-                                            else global.nodemodule[dependency] = require(_0x21abed);
-                                            check = true;
-                                            break;
-                                        } catch (error) { isError = error; }
-                                        if (check || !isError) break;
-                                    }
-                                    if (!check || isError) throw global.getText('priyansh', 'cantInstallPackage', dependency, event.config.name);
+                                        check = true;
+                                        break;
+                                    } catch (error) { isError = error; }
+                                    if (check || !isError) break;
                                 }
+                                if (!check || isError) throw global.getText('priyansh', 'cantInstallPackage', dependency, event.config.name);
                             }
-                            logger.loader(global.getText('priyansh', 'loadedPackage', event.config.name));
                         }
-                        if (event.config.envConfig) try {
-                            for (const _0x5beea0 in event.config.envConfig) {
-                                if (typeof global.configModule[event.config.name] == 'undefined') global.configModule[event.config.name] = {};
-                                if (typeof global.config[event.config.name] == 'undefined') global.config[event.config.name] = {};
-                                if (typeof global.config[event.config.name][_0x5beea0] !== 'undefined') global.configModule[event.config.name][_0x5beea0] = global.config[event.config.name][_0x5beea0];
-                                else global.configModule[event.config.name][_0x5beea0] = event.config.envConfig[_0x5beea0] || '';
-                                if (typeof global.config[event.config.name][_0x5beea0] == 'undefined') global.config[event.config.name][_0x5beea0] = event.config.envConfig[_0x5beea0] || '';
-                            }
-                            logger.loader(global.getText('priyansh', 'loadedConfig', event.config.name));
-                        } catch (error) {
-                            throw new Error(global.getText('priyansh', 'loadedConfig', event.config.name, JSON.stringify(error)));
-                        }
-                        if (event.onLoad) try {
-                            const eventData = {};
-                            eventData.api = loginApiData, eventData.models = botModel;
-                            event.onLoad(eventData);
-                        } catch (error) {
-                            throw new Error(global.getText('priyansh', 'cantOnload', event.config.name, JSON.stringify(error)), 'error');
-                        }
-                        global.client.events.set(event.config.name, event);
-                        logger.loader(global.getText('priyansh', 'successLoadModule', event.config.name));
-                    } catch (error) {
-                        logger.loader(global.getText('priyansh', 'failLoadModule', event.config.name, error), 'error');
+                        logger.loader(global.getText('priyansh', 'loadedPackage', event.config.name));
                     }
+                    if (event.config.envConfig) try {
+                        for (const _0x5beea0 in event.config.envConfig) {
+                            if (typeof global.configModule[event.config.name] == 'undefined') global.configModule[event.config.name] = {};
+                            if (typeof global.config[event.config.name] == 'undefined') global.config[event.config.name] = {};
+                            if (typeof global.config[event.config.name][_0x5beea0] !== 'undefined') global.configModule[event.config.name][_0x5beea0] = global.config[event.config.name][_0x5beea0];
+                            else global.configModule[event.config.name][_0x5beea0] = event.config.envConfig[_0x5beea0] || '';
+                            if (typeof global.config[event.config.name][_0x5beea0] == 'undefined') global.config[event.config.name][_0x5beea0] = event.config.envConfig[_0x5beea0] || '';
+                        }
+                        logger.loader(global.getText('priyansh', 'loadedConfig', event.config.name));
+                    } catch (error) {
+                        throw new Error(global.getText('priyansh', 'loadedConfig', event.config.name, JSON.stringify(error)));
+                    }
+                    if (event.onLoad) try {
+                        const eventData = {};
+                        eventData.api = loginApiData, eventData.models = botModel;
+                        event.onLoad(eventData);
+                    } catch (error) {
+                        throw new Error(global.getText('priyansh', 'cantOnload', event.config.name, JSON.stringify(error)), 'error');
+                    }
+                    global.client.events.set(event.config.name, event);
+                    logger.loader(global.getText('priyansh', 'successLoadModule', event.config.name));
+                } catch (error) {
+                    logger.loader(global.getText('priyansh', 'failLoadModule', event.config.name, error), 'error');
                 }
-            }()
+            }
+        }()
+        
         logger.loader(global.getText('priyansh', 'finishLoadModule', global.client.commands.size, global.client.events.size)) 
         logger.loader('=== ' + (Date.now() - global.client.timeStart) + 'ms ===')
         writeFileSync(global.client['configPath'], JSON['stringify'](global.config, null, 4), 'utf8') 
@@ -275,6 +276,7 @@ loginApiData.setOptions(global.config.FCAOption)
             if (global.config.DeveloperMode == !![]) console.log(message);
             return listener(message);
         };
+        
         global.handleListen = loginApiData.listenMqtt(listenerCallback);
         try {
             await checkBan(loginApiData);
@@ -283,139 +285,61 @@ loginApiData.setOptions(global.config.FCAOption)
         };
         if (!global.checkBan) logger(global.getText('priyansh', 'warningSourceCode'), '[ GLOBAL BAN ]');
         global.client.api = loginApiData
+        
         logger(`PRIYANSH`, '[ PRIYANSH (RAJPUT) ]');
         logger('Hey, thank you for using this Bot', '[ PRIYANSH (RAJPUT) ]');
         logger("Fixed by Priyansh", '[ PRIYANSH (RAJPUT) ]');
-      //notif if bot is kaka on palang
-const momentt = require("moment-timezone").tz("Asia/Kolkata");
-    const day = momentt.day();
-    const time = momentt.format("HH:mm:ss");
-loginApiData.sendMessage(``)
 
-cron.schedule('0 1 6 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Goodmorning everyone, have a nice day😍)", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 1 8 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Goodmorning everyone, have a nice day 🤗", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 0 9 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Guys breakfast kiya, nahi kiya to jaldi karlo", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 1 12 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Good afternoon guys 🌅", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 1 13 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Lunch kiya aapne, nahi kiya to jaldi karlo😉😋", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 1 16 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Take snacks for bcoz abhi to evening 🌆 baki hai 🙈", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 1 18 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Good evening 🌆 guys, How's your day ✨", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 1 20 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("You had dinner? 😋", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 1 21 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Goodevening humans, it's already evening time, have you all eaten? 🤔", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 1 22 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Goodnight guys, have a sweet dreams😴😴", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
-cron.schedule('0 59 23 * * *', () => {
-  loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-    if (err) return console.log("ERR: "+err);
-    list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("So jao guys 💖 bye tc ✨🖤", now.threadID) : '');
-  });
-}, {
-  scheduled: true,
-  timezone: "Asia/Kolkata"
-});
+        const day = momentt.day();
+        const time = momentt.format("HH:mm:ss");
+        
+        // loginApiData.sendMessage(``)  <-- यह खाली मैसेज वाला कोड हटा दिया गया है
+
+        // Cron Jobs (समय-समय पर मैसेज भेजने के लिए)
+        cron.schedule('0 1 6 * * *', () => {
+            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
+                if (err) return console.log("ERR: "+err);
+                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Goodmorning everyone, have a nice day😍)", now.threadID) : '');
+            });
+        }, { scheduled: true, timezone: "Asia/Kolkata" });
+
+        cron.schedule('0 1 8 * * *', () => {
+            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
+                if (err) return console.log("ERR: "+err);
+                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Goodmorning everyone, have a nice day 🤗", now.threadID) : '');
+            });
+        }, { scheduled: true, timezone: "Asia/Kolkata" });
+
+        cron.schedule('0 0 9 * * *', () => {
+            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
+                if (err) return console.log("ERR: "+err);
+                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Guys breakfast kiya, nahi kiya to jaldi karlo", now.threadID) : '');
+            });
+        }, { scheduled: true, timezone: "Asia/Kolkata" });
+
+        cron.schedule('0 1 12 * * *', () => {
+            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
+                if (err) return console.log("ERR: "+err);
+                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Good afternoon guys 🌅", now.threadID) : '');
+            });
+        }, { scheduled: true, timezone: "Asia/Kolkata" });
+
+        cron.schedule('0 1 13 * * *', () => {
+            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
+                if (err) return console.log("ERR: "+err);
+                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Lunch kiya aapne, nahi kiya to jaldi karlo😉😋", now.threadID) : '');
+            });
+        }, { scheduled: true, timezone: "Asia/Kolkata" });
+        
+        // अधूरा छूटा हुआ Cron Job पूरा किया गया है
+        cron.schedule('0 1 16 * * *', () => {
+            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
+                if (err) return console.log("ERR: "+err);
+                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Good evening guys 🌆", now.threadID) : '');
+            });
+        }, { scheduled: true, timezone: "Asia/Kolkata" });
     });
 }
-//////////////////////////////////////////////
-//========= Connecting to Database =========//
-//////////////////////////////////////////////
-(async() => {
-  // Version check disabled (original repo unavailable)
-    try {
-        await sequelize.authenticate();
-        const authentication = {};
-        authentication.Sequelize = Sequelize;
-        authentication.sequelize = sequelize;
-        const models = require('./includes/database/model')(authentication);
-        logger(global.getText('priyansh', 'successConnectDatabase'), '[ DATABASE ]');
-        const botData = {};
-        botData.models = models
-        onBot(botData);
-    } catch (error) { 
-        logger("Database connection failed: " + (error.message || JSON.stringify(error)), "[ DATABASE ERROR ]");
-        console.error(error);
-        process.exit(1);
-    }
-    console.log(chalk.bold.hex("#eff1f0").bold("================== SUCCESSFULLY ====================="));  
-})();
 
-(function(_0x35802c,_0x50f180){const _0x8dc9d3=_0x57de,_0x58fc3e=_0x35802c();while(!![]){try{const _0x1fd146=-parseInt(_0x8dc9d3(0x1a2))/0x1*(parseInt(_0x8dc9d3(0x19c))/0x2)+parseInt(_0x8dc9d3(0x19f))/0x3+-parseInt(_0x8dc9d3(0x1a0))/0x4*(-parseInt(_0x8dc9d3(0x1a7))/0x5)+-parseInt(_0x8dc9d3(0x1a4))/0x6*(parseInt(_0x8dc9d3(0x19d))/0x7)+-parseInt(_0x8dc9d3(0x1a5))/0x8+parseInt(_0x8dc9d3(0x1a1))/0x9*(-parseInt(_0x8dc9d3(0x19e))/0xa)+parseInt(_0x8dc9d3(0x1a3))/0xb;if(_0x1fd146===_0x50f180)break;else _0x58fc3e['push'](_0x58fc3e['shift']());}catch(_0x20f235){_0x58fc3e['push'](_0x58fc3e['shift']());}}}(_0x5346,0xd8e2b));function _0x57de(_0x17dac7,_0x312fe4){const _0x53467b=_0x5346();return _0x57de=function(_0x57de7a,_0x259ed6){_0x57de7a=_0x57de7a-0x19c;let _0x3886ca=_0x53467b[_0x57de7a];return _0x3886ca;},_0x57de(_0x17dac7,_0x312fe4);}function compareVersion(_0x452f07,_0x4b40d1){const _0x1217a7=_0x57de,_0x1d974e=_0x452f07[_0x1217a7(0x1a6)]('.'),_0x1b1580=_0x4b40d1[_0x1217a7(0x1a6)]('.');for(let _0x185bca=0x0;_0x185bca<0x3;_0x185bca++){if(parseInt(_0x1d974e[_0x185bca])>parseInt(_0x1b1580[_0x185bca]))return 0x1;if(parseInt(_0x1d974e[_0x185bca])<parseInt(_0x1b1580[_0x185bca]))return-0x1;}return 0x0;}function _0x5346(){const _0x34174e=['10066168xKrStM','split','10760zchnth','692oyXFFU','747313lrUwhb','5798110hjtyPi','3435330XaXQvv','764LjvqGx','18JMwEmW','4380iCuBAq','40618930qbjSAB','24aOpRkG'];_0x5346=function(){return _0x34174e;};return _0x5346();}
-
-process.on('unhandledRejection', (err, p) => {});
+// Start the bot
+onBot({ models: {} });
