@@ -4,8 +4,8 @@
   "description": "A simple Facebook Messenger Bot made by Saurabh Thakur.",
   "main": "Saurabh.js",
   "engines": {
-      "node": "20.x",
-      "npm": "10.0.0"
+    "node": "22.x", 
+    "npm": "10.0.0"
   },
   "scripts": {
       "start": "node index.js",
