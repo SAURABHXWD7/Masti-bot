@@ -5,8 +5,8 @@ const chalk = require('chalk');
 const logger = require("./utils/log.js");
 const login = require("fca-priyansh");
 const axios = require("axios");
-const cron = require("node-cron"); // <-- यह लाइन जोड़ी गई है
-const momentt = require("moment-timezone").tz("Asia/Kolkata"); // <-- यह भी ऊपर शिफ्ट कर दिया है
+const cron = require("node-cron"); 
+const momentt = require("moment-timezone").tz("Asia/Kolkata"); 
 
 const listPackage = JSON.parse(readFileSync('./package.json')).dependencies;
 const listbuiltinModules = require("module").builtinModules;
@@ -45,10 +45,6 @@ global.configModule = new Object();
 global.moduleData = new Array();
 global.language = new Object();
 
-//////////////////////////////////////////////////////////
-//========= Find and get variable from Config =========//
-/////////////////////////////////////////////////////////
-
 var configValue;
 try {
     global.client.configPath = join(global.client.mainPath, "config.json");
@@ -73,10 +69,6 @@ catch { return logger.loader("Can't load file config!", "error") }
 const { Sequelize, sequelize } = require("./includes/database");
 
 writeFileSync(global.client.configPath + ".temp", JSON.stringify(global.config, null, 4), 'utf8');
-
-/////////////////////////////////////////
-//========= Load language use =========//
-/////////////////////////////////////////
 
 const langFile = (readFileSync(`${__dirname}/languages/${global.config.language || "en"}.lang`, { encoding: 'utf-8' })).split(/\r?\n|\r/);
 const langData = langFile.filter(item => item.indexOf('#') != 0 && item != '');
@@ -110,12 +102,7 @@ try {
 }
 catch { return logger.loader(global.getText("priyansh", "notFoundPathAppstate"), "error") }
 
-////////////////////////////////////////////////////////////
-//========= Login account and start Listen Event =========//
-////////////////////////////////////////////////////////////
-
 function checkBan(checkban) {
-    // Global ban check disabled
     logger("Global ban check skipped.", "[ GLOBAL BAN ]");
     global.checkBan = true;
     return;
@@ -281,7 +268,7 @@ function onBot({ models: botModel }) {
         try {
             await checkBan(loginApiData);
         } catch (error) {
-            return //process.exit(0);
+            return 
         };
         if (!global.checkBan) logger(global.getText('priyansh', 'warningSourceCode'), '[ GLOBAL BAN ]');
         global.client.api = loginApiData
@@ -292,10 +279,7 @@ function onBot({ models: botModel }) {
 
         const day = momentt.day();
         const time = momentt.format("HH:mm:ss");
-        
-        // loginApiData.sendMessage(``)  <-- यह खाली मैसेज वाला कोड हटा दिया गया है
 
-        // Cron Jobs (समय-समय पर मैसेज भेजने के लिए)
         cron.schedule('0 1 6 * * *', () => {
             loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
                 if (err) return console.log("ERR: "+err);
@@ -331,7 +315,6 @@ function onBot({ models: botModel }) {
             });
         }, { scheduled: true, timezone: "Asia/Kolkata" });
         
-        // अधूरा छूटा हुआ Cron Job पूरा किया गया है
         cron.schedule('0 1 16 * * *', () => {
             loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
                 if (err) return console.log("ERR: "+err);
@@ -341,5 +324,4 @@ function onBot({ models: botModel }) {
     });
 }
 
-// Start the bot
 onBot({ models: {} });
