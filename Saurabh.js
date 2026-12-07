@@ -5,8 +5,6 @@ const chalk = require('chalk');
 const logger = require("./utils/log.js");
 const login = require("fca-priyansh");
 const axios = require("axios");
-const cron = require("node-cron"); 
-const momentt = require("moment-timezone").tz("Asia/Kolkata"); 
 
 const listPackage = JSON.parse(readFileSync('./package.json')).dependencies;
 const listbuiltinModules = require("module").builtinModules;
@@ -276,51 +274,6 @@ function onBot({ models: botModel }) {
         logger(`PRIYANSH`, '[ PRIYANSH (RAJPUT) ]');
         logger('Hey, thank you for using this Bot', '[ PRIYANSH (RAJPUT) ]');
         logger("Fixed by Priyansh", '[ PRIYANSH (RAJPUT) ]');
-
-        const day = momentt.day();
-        const time = momentt.format("HH:mm:ss");
-
-        cron.schedule('0 1 6 * * *', () => {
-            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-                if (err) return console.log("ERR: "+err);
-                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Goodmorning everyone, have a nice day😍)", now.threadID) : '');
-            });
-        }, { scheduled: true, timezone: "Asia/Kolkata" });
-
-        cron.schedule('0 1 8 * * *', () => {
-            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-                if (err) return console.log("ERR: "+err);
-                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Goodmorning everyone, have a nice day 🤗", now.threadID) : '');
-            });
-        }, { scheduled: true, timezone: "Asia/Kolkata" });
-
-        cron.schedule('0 0 9 * * *', () => {
-            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-                if (err) return console.log("ERR: "+err);
-                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Guys breakfast kiya, nahi kiya to jaldi karlo", now.threadID) : '');
-            });
-        }, { scheduled: true, timezone: "Asia/Kolkata" });
-
-        cron.schedule('0 1 12 * * *', () => {
-            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-                if (err) return console.log("ERR: "+err);
-                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Good afternoon guys 🌅", now.threadID) : '');
-            });
-        }, { scheduled: true, timezone: "Asia/Kolkata" });
-
-        cron.schedule('0 1 13 * * *', () => {
-            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-                if (err) return console.log("ERR: "+err);
-                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Lunch kiya aapne, nahi kiya to jaldi karlo😉😋", now.threadID) : '');
-            });
-        }, { scheduled: true, timezone: "Asia/Kolkata" });
-        
-        cron.schedule('0 1 16 * * *', () => {
-            loginApiData.getThreadList(30, null, ["INBOX"], (err, list) => {
-                if (err) return console.log("ERR: "+err);
-                list.forEach(now => (now.isGroup == true && now.threadID != list.threadID) ? loginApiData.sendMessage("Good evening guys 🌆", now.threadID) : '');
-            });
-        }, { scheduled: true, timezone: "Asia/Kolkata" });
     });
 }
 
